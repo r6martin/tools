@@ -24,20 +24,28 @@ function band(v) { return BANDS.has(v) ? v : "red"; }
 function pct(v) { return Math.min(100, Math.max(0, num(v))); }
 
 function tileHTML(t, labels, windowEndShort) {
-  const raw = String(labels.lookahead_label || "")
+  const mainRaw = String(labels.main_label || labels.lookahead_label || "")
     .replace("{free}", num(t.lookahead_free))
     .replace("{total}", num(t.total))
     .replace("{window_end_short}", windowEndShort);
-  const m = esc(raw).match(/^([0-9/]+) (.*)$/);
-  const label = m ? `<b>${m[1]}</b> ${m[2]}` : esc(raw);
+  const mainParts = esc(mainRaw).match(/^([0-9/]+) (.*)$/);
+  const mainCount = mainParts ? mainParts[1] : esc(num(t.lookahead_free));
+  const mainSuffix = mainParts ? mainParts[2] : esc(mainRaw);
+  const stripRaw = String(labels.current_label || "")
+    .replace("{available}", num(t.available))
+    .replace("{total}", num(t.total));
+  const offline = num(t.offline)
+    ? ` <span class="offline">(${num(t.offline)} offline)</span>` : "";
+  const auth = Array.isArray(t.auth_groups) && t.auth_groups.length
+    ? `Auth: ${t.auth_groups.join(", ")}` : "";
   return `
   <div class="tile ${band(t.band)}">
-    <div class="type">${esc(t.type)}</div>
-    <div class="count">${num(t.available)}<span> / ${num(t.total)} ${esc(labels.unit_word || "")}</span></div>
-    <div class="lookahead-label">${label}</div>
+    <div class="type" title="${esc(auth)}">${esc(t.type)}</div>
+    <div class="count" title="${esc(mainRaw)}">${mainCount}<span> ${mainSuffix}</span></div>
+    <div class="lookahead-label" title="${esc(stripRaw)}"><b>${num(t.available)}</b> / ${num(t.total)} on shelves now${offline}</div>
     <div class="lookahead">
-      <div class="fill ${band(t.strip_band)}" style="width: ${pct(t.lookahead_pct)}%"
-           aria-label="${esc(raw)}" title="${esc(raw)}"></div>
+      <div class="fill ${band(t.strip_band)}" style="width: ${pct(t.pct)}%"
+           aria-label="${esc(stripRaw)}" title="${esc(stripRaw)}"></div>
     </div>
   </div>`;
 }
@@ -53,8 +61,6 @@ function render(D) {
   document.title = String(L.title || "MTL Camera Availability");
   setText("title", L.title);
   setText("subtitle", L.subtitle);
-  const badge = document.getElementById("off-hours-badge");
-  if (badge) badge.style.display = D.offHours ? "inline-block" : "none";
   setText("lg-green", L.legend_green);
   setText("lg-yellow", L.legend_yellow);
   setText("lg-orange", L.legend_orange);
@@ -70,13 +76,22 @@ function render(D) {
   const host = document.getElementById("sections");
   host.textContent = "";
   for (const s of sections) {
-    const list = D.types.filter(t => t && t.group === s.key)
+    const all = D.types.filter(t => t && t.group === s.key)
       .sort((a, b) => (num(b.checkouts) - num(a.checkouts)) || (num(a.pct) - num(b.pct)) ||
                        String(a.type).localeCompare(String(b.type)));
-    if (!list.length) continue;
+    if (!all.length) continue;
     const sec = document.createElement("section");
-    sec.innerHTML = "<h2>" + esc(s.title || "") + '</h2><div class="grid">' +
-                    list.map(t => tileHTML(t, L, windowEndShort)).join("") + "</div>";
+    let inner = "<h2>" + esc(s.title || "") + "</h2>";
+    for (const tier of Array.isArray(D.tier_order) ? D.tier_order : []) {
+      const list = all.filter(t => t.tier === tier);
+      if (!list.length) continue;
+      inner += '<h3 class="tier">' +
+               esc((D.tier_labels || {})[tier] || tier) +
+               '</h3><div class="grid">' +
+               list.map(t => tileHTML(t, L, windowEndShort)).join("") +
+               "</div>";
+    }
+    sec.innerHTML = inner;
     host.appendChild(sec);
   }
   setText("foot", L.foot);

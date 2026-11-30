@@ -20,10 +20,10 @@
            margin-bottom: 6px; }
   h1 { font-size: 20px; margin: 0; }
   h2 { font-size: 14px; margin: 22px 0 10px; color: var(--ink); }
+  h3.tier { font-size: 11px; font-weight: 600; letter-spacing: 0.06em;
+            text-transform: uppercase; color: var(--muted);
+            margin: 16px 0 8px; }
   .sub { color: var(--muted); font-size: 13px; }
-  .off-hours-badge { display: none; background: #eceef1; color: #6a7280;
-    font-size: 11px; padding: 2px 8px; border-radius: 10px;
-    border: 1px solid var(--line); margin-left: 6px; vertical-align: 1px; }
   .legend { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0 4px;
             font-size: 12px; color: var(--muted); }
   .legend .chip { display: inline-block; width: 12px; height: 12px;
@@ -47,6 +47,8 @@
   .tile.orange .count span, .tile.red .count span { color: rgba(255, 255, 255, 0.75); }
   .lookahead-label { font-size: 12px; color: var(--muted); margin: 2px 0 8px; }
   .lookahead-label b { color: var(--ink); font-weight: 600; }
+  .lookahead-label .offline { color: var(--red); font-weight: 600; }
+  .tile.orange .lookahead-label .offline, .tile.red .lookahead-label .offline { color: #fff; }
   .tile.orange .lookahead-label, .tile.red .lookahead-label { color: rgba(255, 255, 255, 0.85); }
   .tile.orange .lookahead-label b, .tile.red .lookahead-label b { color: #fff; }
   .lookahead { background: var(--line); height: 14px; position: relative;
@@ -68,7 +70,6 @@
 <header>
   <h1 id="title"></h1>
   <div class="sub" id="subtitle"></div>
-  <span class="off-hours-badge" id="off-hours-badge">off-hours · updates hourly</span>
 </header>
 <div class="banner" id="banner" role="status" aria-live="polite"></div>
 <div class="legend">
