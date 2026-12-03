@@ -50,6 +50,13 @@ function hourLabelPosition(date, windowStart, windowEnd) {
   return (date.getTime() - windowStart.getTime()) / (windowEnd.getTime() - windowStart.getTime()) * 100;
 }
 
+function statusLabel(room) {
+  const statuses = [];
+  if (room.offline) statuses.push("Offline");
+  if (room.flagged) statuses.push("Flagged for review");
+  return statuses.join(", ");
+}
+
 function buildBlock(reservation, colorIndex, windowStart, windowEnd, showBadge) {
   const start = parseDate(reservation.actual_start);
   const end = parseDate(reservation.actual_end);
@@ -120,6 +127,15 @@ function render(data) {
       const roomCell = document.createElement("div");
       roomCell.className = "room-name";
       roomCell.textContent = room.name;
+      const status = statusLabel(room);
+      if (status) {
+        const icon = document.createElement("span");
+        icon.className = "status-icon";
+        icon.textContent = "i";
+        icon.title = `Status: ${status}`;
+        icon.setAttribute("aria-label", `Status: ${status}`);
+        roomCell.appendChild(icon);
+      }
       row.appendChild(roomCell);
 
       const timelineCell = document.createElement("div");
