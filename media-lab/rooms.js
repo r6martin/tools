@@ -168,6 +168,13 @@ function render(data) {
         timeline.appendChild(badgeCell);
       }
 
+      if (room.offline || room.flagged) {
+        const note = document.createElement("span");
+        note.className = "unavailable-note";
+        note.textContent = "Not available: Requires Service";
+        timeline.appendChild(note);
+      }
+
       body.appendChild(row);
     }
   }
