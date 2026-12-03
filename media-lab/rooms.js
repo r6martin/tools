@@ -2,12 +2,6 @@ const DATA_URL = "https://n8n.tritonai.ucsd.edu/webhook/media-lab-room-reservati
 const FETCH_TIMEOUT_MS = 15000;
 const STALE_AFTER_MINUTES = 25;
 
-function esc(value) {
-  return String(value == null ? "" : value).replace(/[&<>"']/g, c => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-  }[c]));
-}
-
 function parseDate(value) {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? null : date;
@@ -38,34 +32,53 @@ function nextFreeLabel(reservations, windowEnd) {
   return `Free @ ${timeLabel(nextFree)}`;
 }
 
-function reservationRuns(room, hours) {
-  const runs = [];
-  let current = null;
-  for (let index = 0; index < hours.length; index++) {
-    const hourStart = parseDate(hours[index].start);
-    const hourEnd = parseDate(hours[index].end);
-    const matches = room.reservations.filter(reservation => {
-      const start = parseDate(reservation.start);
-      const end = parseDate(reservation.end);
-      return start && end && start < hourEnd && end > hourStart;
-    });
-    const selected = matches.sort((a, b) =>
-      parseDate(a.start) - parseDate(b.start) || parseDate(a.end) - parseDate(b.end)
-    )[0] || null;
-    if (current && current.reservation === selected) {
-      current.end = index + 1;
-    } else {
-      if (current) runs.push(current);
-      current = {reservation: selected, start: index, end: index + 1};
-    }
-  }
-  if (current) runs.push(current);
-  return runs;
+function latestOverrunReservation(reservations) {
+  return reservations.reduce((latest, reservation) => {
+    const end = parseDate(reservation.actual_end);
+    const latestEnd = latest ? parseDate(latest.actual_end) : null;
+    return end && (!latestEnd || end > latestEnd) ? reservation : latest;
+  }, null);
 }
 
 function isValid(data) {
   return data && typeof data === "object" && Array.isArray(data.hours) &&
-         Array.isArray(data.groups) && data.labels && typeof data.labels === "object";
+         Array.isArray(data.groups) && data.labels && typeof data.labels === "object" &&
+         parseDate(data.window_start) && parseDate(data.window_end);
+}
+
+function hourLabelPosition(date, windowStart, windowEnd) {
+  return (date.getTime() - windowStart.getTime()) / (windowEnd.getTime() - windowStart.getTime()) * 100;
+}
+
+function buildBlock(reservation, colorIndex, windowStart, windowEnd, showBadge) {
+  const start = parseDate(reservation.actual_start);
+  const end = parseDate(reservation.actual_end);
+  if (!start || !end) return null;
+
+  const visibleStart = Math.max(start.getTime(), windowStart.getTime());
+  const visibleEnd = Math.min(end.getTime(), windowEnd.getTime());
+  if (visibleEnd <= visibleStart) return null;
+
+  const span = windowEnd.getTime() - windowStart.getTime();
+  const left = (visibleStart - windowStart.getTime()) / span * 100;
+  const width = (visibleEnd - visibleStart) / span * 100;
+
+  const block = document.createElement("div");
+  block.className = colorIndex === 1 ? "busy" : `busy busy-${colorIndex}`;
+  if (showBadge) block.className += " with-badge";
+  block.style.left = `${left}%`;
+  block.style.width = `${width}%`;
+
+  const text = document.createElement("span");
+  text.className = "reservation";
+  const id = document.createElement("span");
+  id.textContent = reservation.id;
+  text.appendChild(id);
+  text.insertAdjacentHTML("beforeend", '<span class="bullet">•</span>');
+  text.appendChild(document.createTextNode(timeRange(start, end)));
+  block.appendChild(text);
+  block.title = text.textContent || "";
+  return block;
 }
 
 function render(data) {
@@ -75,88 +88,68 @@ function render(data) {
   document.getElementById("subtitle").textContent = labels.subtitle || "";
   document.getElementById("foot").textContent = labels.foot || "";
 
+  const windowStart = parseDate(data.window_start);
+  const windowEnd = parseDate(data.window_end);
   const hoursHost = document.getElementById("hours");
-  hoursHost.innerHTML = '<th class="room-col" scope="col">Room</th>';
+  hoursHost.textContent = "";
   for (const hour of data.hours) {
-    const cell = document.createElement("th");
-    cell.scope = "col";
-    cell.textContent = hour.label;
-    hoursHost.appendChild(cell);
+    const start = parseDate(hour.start);
+    if (!start) continue;
+    const left = hourLabelPosition(start, windowStart, windowEnd);
+    const label = document.createElement("span");
+    label.className = "hour-label";
+    label.style.left = `${left}%`;
+    label.style.transform = left <= 0 ? "none"
+      : left >= 100 ? "translateX(-100%)" : "translateX(-50%)";
+    label.textContent = hour.label;
+    hoursHost.appendChild(label);
   }
 
-  const windowEnd = parseDate(data.window_end);
   const body = document.getElementById("body");
   body.textContent = "";
   for (const group of data.groups) {
     const groupRow = document.createElement("tr");
     groupRow.className = "group-row";
     const groupCell = document.createElement("th");
-    groupCell.colSpan = data.hours.length + 1;
+    groupCell.colSpan = 2;
     groupCell.textContent = group.heading;
     groupRow.appendChild(groupCell);
     body.appendChild(groupRow);
 
     for (const room of group.rooms) {
       const row = document.createElement("tr");
-      const isLastHour = room.reservations.some(reservation => {
-        const start = parseDate(reservation.actual_start);
-        return start && start >= new Date(windowEnd.getTime() - 3600000);
-      });
-      if (isLastHour) row.className = "last-hour";
-
       const roomCell = document.createElement("td");
       roomCell.className = "room-name";
       roomCell.textContent = room.name;
       row.appendChild(roomCell);
 
+      const timelineCell = document.createElement("td");
+      timelineCell.className = "timeline-cell";
+      const timeline = document.createElement("div");
+      timeline.className = "timeline";
+      timelineCell.appendChild(timeline);
+      row.appendChild(timelineCell);
+
       room.reservations.sort((a, b) =>
         parseDate(a.start) - parseDate(b.start) || parseDate(a.end) - parseDate(b.end));
       const order = new Map(room.reservations.map((reservation, index) => [reservation, index]));
       const badge = nextFreeLabel(room.reservations, windowEnd);
-      const runs = reservationRuns(room, data.hours);
-      const lastRun = runs[runs.length - 1];
+      const badgeReservation = latestOverrunReservation(room.reservations);
 
-      for (const run of runs) {
-        const cell = document.createElement("td");
-        if (!run.reservation) {
-          for (let hour = run.start; hour < run.end; hour++) {
-            const freeCell = document.createElement("td");
-            freeCell.className = "free";
-            row.appendChild(freeCell);
-          }
-          continue;
-        }
+      room.reservations.forEach((reservation, index) => {
+        const colorIndex = Math.min(order.get(reservation) + 1, 6);
+        const block = buildBlock(reservation, colorIndex, windowStart, windowEnd,
+                                 badge && reservation === badgeReservation);
+        if (block) timeline.appendChild(block);
+      });
 
-        const colspan = run.end - run.start;
-        if (colspan > 1) cell.colSpan = colspan;
-        const colorIndex = Math.min(order.get(run.reservation) + 1, 6);
-        let className = colorIndex === 1 ? "busy" : `busy busy-${colorIndex}`;
-        if (run === lastRun && badge) {
-          className += " with-badge";
-          if (colspan <= 2) className += " short";
-        }
-        cell.className = className;
-
-        const text = document.createElement("span");
-        text.className = "reservation";
-        const id = document.createElement("span");
-        id.textContent = run.reservation.id;
-        text.appendChild(id);
-        text.insertAdjacentHTML("beforeend", '<span class="bullet">•</span>');
-        const range = parseDate(run.reservation.actual_start);
-        const rangeEnd = parseDate(run.reservation.actual_end);
-        if (range && rangeEnd) {
-          text.appendChild(document.createTextNode(timeRange(range, rangeEnd)));
-        }
-        cell.appendChild(text);
-        if (run === lastRun && badge) {
-          const badgeCell = document.createElement("span");
-          badgeCell.className = "next-free";
-          badgeCell.textContent = badge;
-          cell.appendChild(badgeCell);
-        }
-        row.appendChild(cell);
+      if (badge) {
+        const badgeCell = document.createElement("span");
+        badgeCell.className = "next-free";
+        badgeCell.textContent = badge;
+        timeline.appendChild(badgeCell);
       }
+
       body.appendChild(row);
     }
   }

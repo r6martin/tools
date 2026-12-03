@@ -11,6 +11,7 @@
     --bg: #f5f6f8; --ink: #1d2026; --muted: #6a7280; --line: #d9dde3;
     --card: #ffffff; --group-bg: #eceff3; --busy: #f2c7b1;
     --busy-border: #d37b4a; --busy-ink: #7c2d12;
+    --hour-line: #d1d5db; --quarter-line: #f3f4f6;
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--ink);
@@ -20,17 +21,33 @@
   h1 { font-size: 20px; margin: 0; }
   .sub { color: var(--muted); font-size: 13px; }
   .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
-  table { width: 100%; border-collapse: collapse; table-layout: fixed; min-width: 1020px; }
-  th, td { border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
-  th:last-child, td:last-child { border-right: none; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; min-width: 900px; }
+  th, td { border-bottom: 1px solid var(--line); padding: 0; text-align: left; vertical-align: top; }
   thead th { font-size: 12px; color: var(--muted); background: #fbfbfc; white-space: nowrap; }
-  .room-col { width: 132px; }
-  .hour-col { width: calc((100% - 132px) / 6); }
+  .room-col { width: 140px; }
+  .timeline-col { width: auto; }
+  .hours {
+    position: relative; height: 34px;
+    background-image:
+      linear-gradient(to right, var(--hour-line) 1px, transparent 1px),
+      linear-gradient(to right, var(--quarter-line) 1px, transparent 1px);
+    background-size: calc(100% / 6) 100%, calc(100% / 24) 100%;
+  }
+  .hour-label { position: absolute; top: 10px; font-size: 11px; color: var(--muted); white-space: nowrap; }
   .group-row th { background: var(--group-bg); color: var(--ink); font-size: 14px; font-weight: 650; padding: 10px 12px; }
   tbody td { font-size: 13px; vertical-align: middle; }
-  .room-name { font-weight: 600; }
-  .free { background: #fdfdfe; border-right-color: #e7eaee; }
-  .busy { background: var(--busy); color: var(--busy-ink); border: 1px solid var(--busy-border); text-align: left; }
+  .room-name { padding: 8px 10px; font-weight: 600; }
+  .timeline-cell { position: relative; height: 44px; }
+  .timeline {
+    position: absolute; inset: 0; border-right: 1px solid var(--hour-line);
+    background-image:
+      linear-gradient(to right, var(--hour-line) 1px, transparent 1px),
+      linear-gradient(to right, var(--quarter-line) 1px, transparent 1px);
+    background-size: calc(100% / 6) 100%, calc(100% / 24) 100%;
+  }
+  .block { position: absolute; top: 7px; bottom: 7px; background: var(--busy);
+           border: 1px solid var(--busy-border); border-radius: 4px; color: var(--busy-ink);
+           display: flex; align-items: center; padding: 0 6px; overflow: hidden; }
   .busy-2 { background: #f7d3c1; }
   .busy-3 { background: #f5bda7; }
   .busy-4 { background: #f3a68e; }
@@ -38,22 +55,7 @@
   .busy-6 { background: #ed8260; }
   .reservation { display: block; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .reservation .bullet { margin: 0 4px; }
-  tr.last-hour td { height: 56px; vertical-align: top; }
-  tr.last-hour .room-name { vertical-align: middle; }
-  tr.last-hour .with-badge { padding-right: 8px; }
-  tr.last-hour .with-badge.short { padding-right: 8px; }
-  tr.last-hour .reservation { font-size: 12px; }
-  tr.last-hour .next-free {
-    position: static;
-    display: block;
-    width: fit-content;
-    margin-left: auto;
-    margin-top: 5px;
-    transform: none;
-  }
-  td:last-child { position: relative; }
-  .with-badge { padding-right: 56px; }
-  .with-badge.short { padding-right: 104px; }
+  .with-badge { padding-right: 64px; }
   .next-free { position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
                font-size: 11px; font-weight: 600; line-height: 1.2; padding: 3px 8px;
                border-radius: 999px; background: #fff; border: 1px solid #d9dde3;
@@ -65,7 +67,7 @@
   @media (max-width: 640px) {
     .wrap { padding: 16px 12px 32px; }
     h1 { font-size: 18px; }
-    th, td { padding: 7px 8px; }
+    .room-name { padding: 7px 8px; }
   }
 </style>
 </head>
@@ -80,16 +82,12 @@
 <table>
   <colgroup>
     <col class="room-col">
-    <col class="hour-col">
-    <col class="hour-col">
-    <col class="hour-col">
-    <col class="hour-col">
-    <col class="hour-col">
-    <col class="hour-col">
+    <col class="timeline-col">
   </colgroup>
   <thead>
-    <tr id="hours">
+    <tr>
       <th class="room-col" scope="col">Room</th>
+      <th class="timeline-col" scope="col"><div class="hours" id="hours"></div></th>
     </tr>
   </thead>
   <tbody id="body"></tbody>
