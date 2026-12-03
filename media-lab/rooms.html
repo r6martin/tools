@@ -20,12 +20,10 @@
   header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin-bottom: 12px; }
   h1 { font-size: 20px; margin: 0; }
   .sub { color: var(--muted); font-size: 13px; }
-  .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
-  table { width: 100%; border-collapse: collapse; table-layout: fixed; min-width: 900px; }
-  th, td { border-bottom: 1px solid var(--line); padding: 0; text-align: left; vertical-align: top; }
-  thead th { font-size: 12px; color: var(--muted); background: #fbfbfc; white-space: nowrap; }
-  .room-col { width: 140px; }
-  .timeline-col { width: auto; }
+  .table-wrap { overflow-x: auto; }
+  .board { min-width: 900px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); overflow: hidden; }
+  .head { display: grid; grid-template-columns: 140px 1fr; border-bottom: 1px solid var(--line); background: #fbfbfc; }
+  .room-header { padding: 8px 10px; font-size: 12px; color: var(--muted); }
   .hours {
     position: relative; height: 34px;
     background-image:
@@ -34,9 +32,10 @@
     background-size: calc(100% / 6) 100%, calc(100% / 24) 100%;
   }
   .hour-label { position: absolute; top: 10px; font-size: 11px; color: var(--muted); white-space: nowrap; }
-  .group-row th { background: var(--group-bg); color: var(--ink); font-size: 14px; font-weight: 650; padding: 10px 12px; }
-  tbody td { font-size: 13px; vertical-align: middle; }
-  .room-name { padding: 8px 10px; font-weight: 600; }
+  .group-row { padding: 10px 12px; background: var(--group-bg); color: var(--ink);
+               font-size: 14px; font-weight: 650; border-bottom: 1px solid var(--line); }
+  .row { display: grid; grid-template-columns: 140px 1fr; border-bottom: 1px solid var(--line); }
+  .room-name { padding: 8px 10px; font-weight: 600; font-size: 13px; display: flex; align-items: center; }
   .timeline-cell { position: relative; height: 44px; }
   .timeline {
     position: absolute; inset: 0; border-right: 1px solid var(--hour-line);
@@ -79,19 +78,13 @@
 </header>
 <div class="banner" id="banner" role="status" aria-live="polite"></div>
 <div class="table-wrap">
-<table>
-  <colgroup>
-    <col class="room-col">
-    <col class="timeline-col">
-  </colgroup>
-  <thead>
-    <tr>
-      <th class="room-col" scope="col">Room</th>
-      <th class="timeline-col" scope="col"><div class="hours" id="hours"></div></th>
-    </tr>
-  </thead>
-  <tbody id="body"></tbody>
-</table>
+  <div class="board">
+    <div class="head">
+      <div class="room-header">Room</div>
+      <div class="hours" id="hours"></div>
+    </div>
+    <div id="body"></div>
+  </div>
 </div>
 <div class="foot" id="foot"></div>
 </div>

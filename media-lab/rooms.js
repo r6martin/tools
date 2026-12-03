@@ -64,7 +64,7 @@ function buildBlock(reservation, colorIndex, windowStart, windowEnd, showBadge) 
   const width = (visibleEnd - visibleStart) / span * 100;
 
   const block = document.createElement("div");
-  block.className = colorIndex === 1 ? "busy" : `busy busy-${colorIndex}`;
+  block.className = "block " + (colorIndex === 1 ? "busy" : `busy busy-${colorIndex}`);
   if (showBadge) block.className += " with-badge";
   block.style.left = `${left}%`;
   block.style.width = `${width}%`;
@@ -108,22 +108,20 @@ function render(data) {
   const body = document.getElementById("body");
   body.textContent = "";
   for (const group of data.groups) {
-    const groupRow = document.createElement("tr");
+    const groupRow = document.createElement("div");
     groupRow.className = "group-row";
-    const groupCell = document.createElement("th");
-    groupCell.colSpan = 2;
-    groupCell.textContent = group.heading;
-    groupRow.appendChild(groupCell);
+    groupRow.textContent = group.heading;
     body.appendChild(groupRow);
 
     for (const room of group.rooms) {
-      const row = document.createElement("tr");
-      const roomCell = document.createElement("td");
+      const row = document.createElement("div");
+      row.className = "row";
+      const roomCell = document.createElement("div");
       roomCell.className = "room-name";
       roomCell.textContent = room.name;
       row.appendChild(roomCell);
 
-      const timelineCell = document.createElement("td");
+      const timelineCell = document.createElement("div");
       timelineCell.className = "timeline-cell";
       const timeline = document.createElement("div");
       timeline.className = "timeline";
