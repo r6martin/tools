@@ -6,8 +6,9 @@ const SNAPSHOT_EVERY_SECONDS = 600; // n8n rebuilds the snapshot every 10 min
 const SNAPSHOT_GRACE_SECONDS = 60;  // give the run time to finish
 const MAX_BACKOFF_SECONDS = 900;   // cap retry delay after repeated failures
 const FETCH_TIMEOUT_MS = 15000;
-const STALE_AFTER_MINUTES = 25;    // > 2 missed n8n runs
 const BANDS = new Set(["green", "yellow", "orange", "red"]);
+const REGULAR_STALE_MINUTES = 25; // > 2 missed 10-minute runs
+const OFF_HOURS_STALE_MINUTES = 70; // > 1 missed hourly run
 
 let lastData = null;
 let lastOkAt = null;
@@ -104,6 +105,25 @@ function snapshotTime(D) {
   return Number.isFinite(t) ? t : null;
 }
 
+function pacificParts() {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Los_Angeles",
+    weekday: "short",
+    hour: "numeric",
+    hour12: false
+  }).formatToParts(new Date());
+  const get = (kind) => parts.find(part => part.type === kind)?.value || "";
+  const weekday = get("weekday");
+  return { weekday, hour: Number(get("hour")) % 24 };
+}
+
+function staleAfterMinutes() {
+  const { weekday, hour } = pacificParts();
+  const regularHours = ["Mon", "Tue", "Wed", "Thu", "Fri"].includes(weekday) &&
+                       hour >= 7 && hour < 18;
+  return regularHours ? REGULAR_STALE_MINUTES : OFF_HOURS_STALE_MINUTES;
+}
+
 function updateBanner(errorMessage) {
   const el = document.getElementById("banner");
   let msg = "";
@@ -114,9 +134,9 @@ function updateBanner(errorMessage) {
   } else if (errorMessage) {
     const when = new Date(gen || lastOkAt).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"});
     msg = "Can't reach the live feed right now. Showing data from " + when + ". Retrying…";
-  } else if (ageMin !== null && ageMin > STALE_AFTER_MINUTES) {
+  } else if (ageMin !== null && ageMin > staleAfterMinutes()) {
     msg = "Data may be out of date: last updated " + Math.round(ageMin) +
-          " minutes ago. Check with the front desk before coming in.";
+          " minutes ago.";
   }
   el.textContent = msg;
   el.classList.toggle("show", Boolean(msg));
