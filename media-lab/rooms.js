@@ -99,8 +99,7 @@ function render(data) {
     const label = document.createElement("span");
     label.className = "hour-label";
     label.style.left = `${left}%`;
-    label.style.transform = left <= 0 ? "none"
-      : left >= 100 ? "translateX(-100%)" : "translateX(-50%)";
+    label.style.transform = "none";
     label.textContent = hour.label;
     hoursHost.appendChild(label);
   }
@@ -116,6 +115,8 @@ function render(data) {
     for (const room of group.rooms) {
       const row = document.createElement("div");
       row.className = "row";
+      if (room.offline) row.classList.add("offline");
+      else if (room.flagged) row.classList.add("flagged");
       const roomCell = document.createElement("div");
       roomCell.className = "room-name";
       roomCell.textContent = room.name;
