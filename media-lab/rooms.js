@@ -50,11 +50,14 @@ function hourLabelPosition(date, windowStart, windowEnd) {
   return (date.getTime() - windowStart.getTime()) / (windowEnd.getTime() - windowStart.getTime()) * 100;
 }
 
-function statusLabel(room) {
+function statusTooltip(room) {
   const statuses = [];
   if (room.offline) statuses.push("Offline");
   if (room.flagged) statuses.push("Flagged for review");
-  return statuses.join(", ");
+  if (!statuses.length) return "";
+  let text = `Status: ${statuses.join(", ")}`;
+  if (room.flag_note) text += `\nNote: ${room.flag_note}`;
+  return text;
 }
 
 function buildBlock(reservation, colorIndex, windowStart, windowEnd, showBadge) {
@@ -127,13 +130,13 @@ function render(data) {
       const roomCell = document.createElement("div");
       roomCell.className = "room-name";
       roomCell.textContent = room.name;
-      const status = statusLabel(room);
+      const status = statusTooltip(room);
       if (status) {
         const icon = document.createElement("span");
         icon.className = "status-icon";
         icon.textContent = "i";
-        icon.title = `Status: ${status}`;
-        icon.setAttribute("aria-label", `Status: ${status}`);
+        icon.title = status;
+        icon.setAttribute("aria-label", status);
         roomCell.appendChild(icon);
       }
       row.appendChild(roomCell);
