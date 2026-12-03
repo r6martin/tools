@@ -1,10 +1,12 @@
 "use strict";
 
 const DATA_URL = "https://n8n.tritonai.ucsd.edu/webhook/media-lab-availability";
-const POLL_SECONDS = 300;          // fallback poll interval
-const SNAPSHOT_EVERY_SECONDS = 600; // n8n rebuilds the snapshot every 10 min
-const SNAPSHOT_GRACE_SECONDS = 60;  // give the run time to finish
-const MAX_BACKOFF_SECONDS = 900;   // cap retry delay after repeated failures
+const POLL_SECONDS = 300;            // regular-hours fallback poll interval
+const OFF_HOURS_POLL_SECONDS = 3600; // match the throttled off-hours pull
+const SNAPSHOT_EVERY_SECONDS = 600;  // n8n rebuilds the snapshot every 10 min
+const OFF_HOURS_SNAPSHOT_SECONDS = 3600;
+const SNAPSHOT_GRACE_SECONDS = 60;   // give the run time to finish
+const MAX_BACKOFF_SECONDS = 900;     // cap retry delay after repeated failures
 const FETCH_TIMEOUT_MS = 15000;
 const BANDS = new Set(["green", "yellow", "orange", "red"]);
 const REGULAR_STALE_MINUTES = 25; // > 2 missed 10-minute runs
@@ -117,11 +119,18 @@ function pacificParts() {
   return { weekday, hour: Number(get("hour")) % 24 };
 }
 
-function staleAfterMinutes() {
+function isRegularHours() {
   const { weekday, hour } = pacificParts();
-  const regularHours = ["Mon", "Tue", "Wed", "Thu", "Fri"].includes(weekday) &&
-                       hour >= 7 && hour < 18;
-  return regularHours ? REGULAR_STALE_MINUTES : OFF_HOURS_STALE_MINUTES;
+  return ["Mon", "Tue", "Wed", "Thu", "Fri"].includes(weekday) &&
+         hour >= 7 && hour < 18;
+}
+
+function staleAfterMinutes() {
+  return isRegularHours() ? REGULAR_STALE_MINUTES : OFF_HOURS_STALE_MINUTES;
+}
+
+function snapshotIntervalSeconds() {
+  return isRegularHours() ? SNAPSHOT_EVERY_SECONDS : OFF_HOURS_SNAPSHOT_SECONDS;
 }
 
 function updateBanner(errorMessage) {
@@ -146,9 +155,12 @@ function updateBanner(errorMessage) {
 // snapshot (just after it is due) instead of on a fixed short interval.
 function nextPollSeconds(D) {
   const gen = snapshotTime(D);
-  if (!gen) return POLL_SECONDS;
-  const due = (gen - Date.now()) / 1000 + SNAPSHOT_EVERY_SECONDS + SNAPSHOT_GRACE_SECONDS;
-  return due < 30 ? POLL_SECONDS : Math.min(SNAPSHOT_EVERY_SECONDS, due);
+  if (!gen) return isRegularHours() ? POLL_SECONDS : OFF_HOURS_POLL_SECONDS;
+  const interval = snapshotIntervalSeconds();
+  const due = (gen - Date.now()) / 1000 + interval + SNAPSHOT_GRACE_SECONDS;
+  return due < 30
+    ? (isRegularHours() ? POLL_SECONDS : OFF_HOURS_POLL_SECONDS)
+    : Math.min(interval, due);
 }
 
 function schedule(seconds) {
@@ -175,7 +187,9 @@ async function refresh() {
   } catch (err) {
     failures += 1;
     updateBanner(err.name === "AbortError" ? "timed out" : err.message);
-    schedule(Math.min(MAX_BACKOFF_SECONDS, POLL_SECONDS * 2 ** (failures - 1)));
+    schedule(isRegularHours()
+      ? Math.min(MAX_BACKOFF_SECONDS, POLL_SECONDS * 2 ** (failures - 1))
+      : OFF_HOURS_POLL_SECONDS);
   } finally {
     clearTimeout(killer);
   }
@@ -186,12 +200,13 @@ document.addEventListener("visibilitychange", () => {
   if (!lastOkAt) { refresh(); return; }
   const elapsed = (Date.now() - lastOkAt) / 1000;
   const gen = snapshotTime(lastData);
+  const interval = snapshotIntervalSeconds();
   let wait;
   if (gen) {
-    const due = (gen - Date.now()) / 1000 + SNAPSHOT_EVERY_SECONDS + SNAPSHOT_GRACE_SECONDS;
-    wait = due > 0 ? Math.min(due, SNAPSHOT_EVERY_SECONDS) : Math.max(0, 60 - elapsed);
+    const due = (gen - Date.now()) / 1000 + interval + SNAPSHOT_GRACE_SECONDS;
+    wait = due > 0 ? Math.min(due, interval) : Math.max(0, 60 - elapsed);
   } else {
-    wait = POLL_SECONDS - elapsed;
+    wait = (isRegularHours() ? POLL_SECONDS : OFF_HOURS_POLL_SECONDS) - elapsed;
   }
   if (wait <= 0) refresh();
   else { updateBanner(null); schedule(wait); }
