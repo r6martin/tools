@@ -119,8 +119,11 @@ function render(data) {
       for (const run of runs) {
         const cell = document.createElement("td");
         if (!run.reservation) {
-          cell.className = "free";
-          row.appendChild(cell);
+          for (let hour = run.start; hour < run.end; hour++) {
+            const freeCell = document.createElement("td");
+            freeCell.className = "free";
+            row.appendChild(freeCell);
+          }
           continue;
         }
 
