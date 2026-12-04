@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src https://n8n.tritonai.ucsd.edu; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>MTL Flag History Search</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --ink: #1d2026; --muted: #6a7280; --line: #d9dde3;
+    --card: #ffffff; --accent: #3d8fb5; --flag: #7c2d12; --flag-bg: #fff7cc;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 15px/1.5 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 24px 20px 48px; }
+  header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin-bottom: 12px; }
+  h1 { font-size: 20px; margin: 0; }
+  .sub { color: var(--muted); font-size: 13px; }
+  .navlink { color: var(--accent); font-size: 13px; text-decoration: none; }
+  .navlink:hover { text-decoration: underline; }
+  .banner { display: none; margin: 10px 0 4px; padding: 8px 12px; border-radius: 6px;
+            background: #fbf0d7; border: 1px solid #d9a13d; font-size: 13px; }
+  .banner.show { display: block; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+          gap: 10px; margin: 14px 0 18px; }
+  .kpi { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  .kpi .v { font-size: 24px; font-weight: 650; }
+  .kpi .l { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .controls input[type="search"] { flex: 1 1 240px; max-width: 380px; padding: 8px 12px;
+    border: 1px solid var(--line); border-radius: 8px; font: inherit; background: var(--card); color: var(--ink); }
+  .controls input[type="search"]:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .segmented { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .segmented button { border: none; background: var(--card); color: var(--muted); font: inherit;
+    font-size: 13px; padding: 7px 14px; cursor: pointer; }
+  .segmented button + button { border-left: 1px solid var(--line); }
+  .segmented button.active { background: var(--accent); color: #fff; font-weight: 600; }
+  .count { color: var(--muted); font-size: 13px; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 6px 14px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 8px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; }
+  tbody tr:last-child td { border-bottom: none; }
+  td .type { color: var(--muted); }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  th.num { text-align: right; }
+  .flagbadge { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px;
+    background: var(--flag-bg); border: 1px solid #d9a13d; color: var(--flag);
+    font-size: 11px; font-weight: 600; }
+  .empty { color: var(--muted); font-size: 13px; padding: 10px 0; }
+  .foot { margin-top: 20px; color: var(--muted); font-size: 12px; }
+  @media (max-width: 640px) {
+    .wrap { padding: 16px 12px 32px; }
+    h1 { font-size: 18px; }
+    th, td { padding: 6px 6px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Media Teaching Lab Flag History</h1>
+  <div class="sub" id="subtitle">Loading...</div>
+  <a class="navlink" href="flags.html">&larr; Current flags</a>
+</header>
+<div class="banner" id="banner" role="status" aria-live="polite"></div>
+<div class="kpis" id="kpis"></div>
+<div class="controls">
+  <input type="search" id="search" placeholder="Search resource or type..."
+         aria-label="Search flag history by resource or type">
+  <div class="segmented" role="group" aria-label="Which resources to show">
+    <button type="button" id="scope-unflagged" class="active" aria-pressed="true">Not flagged</button>
+    <button type="button" id="scope-all" aria-pressed="false">All history</button>
+  </div>
+  <div class="count" id="count" aria-live="polite"></div>
+</div>
+<div class="panel">
+  <div id="table"></div>
+</div>
+<div class="foot" id="foot"></div>
+</div>
+<script src="flags-history.js"></script>
+</body>
+</html>

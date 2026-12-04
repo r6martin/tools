@@ -19,6 +19,8 @@
   header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin-bottom: 12px; }
   h1 { font-size: 20px; margin: 0; }
   .sub { color: var(--muted); font-size: 13px; }
+  .navlink { color: var(--accent); font-size: 13px; text-decoration: none; }
+  .navlink:hover { text-decoration: underline; }
   .banner { display: none; margin: 10px 0 4px; padding: 8px 12px; border-radius: 6px;
             background: #fbf0d7; border: 1px solid #d9a13d; font-size: 13px; }
   .banner.show { display: block; }
@@ -59,6 +61,7 @@
 <header>
   <h1 id="title">Media Teaching Lab Flag Activity</h1>
   <div class="sub" id="subtitle"></div>
+  <a class="navlink" href="flags-history.html">History search &rarr;</a>
 </header>
 <div class="banner" id="banner" role="status" aria-live="polite"></div>
 <div class="kpis" id="kpis"></div>
