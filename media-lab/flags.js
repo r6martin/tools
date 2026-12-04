@@ -48,7 +48,7 @@ function renderItems(items) {
     return;
   }
   let html = `<table>
-    <thead><tr><th>Resource</th><th>Type</th><th>Barcode</th><th>Flagged</th></tr></thead>
+    <thead><tr><th>Resource</th><th>Type</th><th>Flagged</th></tr></thead>
     <tbody>`;
   for (const item of items) {
     const flaggedAt = parseDate(item.flagged_at);
@@ -56,7 +56,6 @@ function renderItems(items) {
     html += `<tr>
       <td>${esc(item.name)}${out}</td>
       <td class="type">${esc(item.type)}</td>
-      <td>${esc(item.barcode)}</td>
       <td>${flaggedAt ? esc(shortWhen(flaggedAt)) : "&mdash;"}</td>
     </tr>`;
   }
