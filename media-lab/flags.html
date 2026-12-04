@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src https://n8n.tritonai.ucsd.edu; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>MTL Flag Activity</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --ink: #1d2026; --muted: #6a7280; --line: #d9dde3;
+    --card: #ffffff; --accent: #3d8fb5; --flag: #7c2d12; --flag-bg: #fff7cc;
+    --ok: #4caf7d;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 15px/1.5 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 24px 20px 48px; }
+  header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin-bottom: 12px; }
+  h1 { font-size: 20px; margin: 0; }
+  .sub { color: var(--muted); font-size: 13px; }
+  .banner { display: none; margin: 10px 0 4px; padding: 8px 12px; border-radius: 6px;
+            background: #fbf0d7; border: 1px solid #d9a13d; font-size: 13px; }
+  .banner.show { display: block; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+          gap: 10px; margin: 14px 0 18px; }
+  .kpi { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  .kpi .v { font-size: 24px; font-weight: 650; }
+  .kpi .l { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .grid { display: grid; grid-template-columns: 3fr 2fr; gap: 14px; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+  .panel h2 { font-size: 14px; margin: 0 0 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; }
+  td .type { color: var(--muted); }
+  .out { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px;
+         background: var(--flag-bg); border: 1px solid #d9a13d; color: var(--flag);
+         font-size: 11px; font-weight: 600; }
+  .empty { color: var(--muted); font-size: 13px; padding: 6px 0; }
+  .event { display: flex; gap: 8px; align-items: baseline; padding: 6px 0;
+           border-bottom: 1px solid var(--line); font-size: 13px; }
+  .event:last-child { border-bottom: none; }
+  .event .when { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .badge { display: inline-block; min-width: 52px; text-align: center; padding: 1px 7px;
+           border-radius: 999px; font-size: 11px; font-weight: 650; }
+  .badge.set { background: #fde8d7; color: var(--flag); border: 1px solid #e8a07a; }
+  .badge.clear { background: #e3f4ea; color: #1e6b45; border: 1px solid #9ed3b5; }
+  .foot { margin-top: 20px; color: var(--muted); font-size: 12px; }
+  @media (max-width: 640px) {
+    .wrap { padding: 16px 12px 32px; }
+    h1 { font-size: 18px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1 id="title">Media Teaching Lab Flag Activity</h1>
+  <div class="sub" id="subtitle"></div>
+</header>
+<div class="banner" id="banner" role="status" aria-live="polite"></div>
+<div class="kpis" id="kpis"></div>
+<div class="grid">
+  <div class="panel">
+    <h2>Items currently flagged for review</h2>
+    <div id="items"></div>
+  </div>
+  <div class="panel">
+    <h2>Recent changes</h2>
+    <div id="events"></div>
+  </div>
+</div>
+<div class="foot" id="foot"></div>
+</div>
+<script src="flags.js"></script>
+</body>
+</html>
