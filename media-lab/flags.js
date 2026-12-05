@@ -162,6 +162,11 @@ function parseDate(value) {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+function resourceNumber(name) {
+  const match = String(name || "").match(/(\d+)\s*$/);
+  return match ? Number(match[1]) : 999999;
+}
+
 function esc(s) {
   return String(s == null ? "" : s).replace(/[&<>"]/g, c => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"
@@ -174,11 +179,40 @@ function shortWhen(date) {
   });
 }
 
+const NOTE_KEEP_WORDS = new Set([
+  "Adapter", "Also", "B", "Battery", "Bottom", "Card", "Center", "Clean",
+  "Cold", "Compartment", "Condition", "Confirmed", "Cover", "Do", "Error",
+  "Feb", "Filter", "Get", "Handle", "H", "Hotshoe", "It", "Issue", "Issues",
+  "Kit", "Knob", "Kurtz", "Likely", "May", "Media", "Misc", "Missing",
+  "Note", "Pro", "Rain", "Recorder", "Shoe", "Signed", "Stand", "Student",
+  "Take", "This", "Timer", "Top", "We", "When"
+]);
+
+function redactNote(note) {
+  const text = String(note || "").replace(/\s+/g, " ").trim();
+  if (text.length <= 24) return text;
+  const head = text.slice(0, 24);
+  const tail = text.slice(24);
+  return head + tail.replace(/\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?\b/g, match => {
+    const words = match.split(/\s+/);
+    return words.every(word => NOTE_KEEP_WORDS.has(word)) ? match : "the student";
+  });
+}
+
+function staffFor(item, event) {
+  if (event?.staff) return event.staff;
+  const type = event?.type || (item.flagged ? "flag-set" : "flag-clear");
+  const when = event?.t || item.last_set || "";
+  const match = (STAFF_SEED[String(item.oid || "")] || [])
+    .find(([t, kind]) => t === when && kind === type);
+  return match ? match[2] : "";
+}
+
 function noteFor(item, event) {
-  if (event && event.note) return event.note;
+  if (event && event.note) return redactNote(event.note);
   const oid = String(item.oid || "");
   const match = (NOTE_SEED[oid] || []).find(([t, text]) => t === event?.t && text);
-  return match ? match[1] : "";
+  return match ? redactNote(match[1]) : "";
 }
 
 function showBanner(text) {
@@ -207,6 +241,8 @@ function buildGroups(data) {
     map.get(type).items.push(item);
   }
   groups = Array.from(map.values(), group => {
+    group.items.sort((a, b) => resourceNumber(a.name) - resourceNumber(b.name) ||
+      String(a.name || "").localeCompare(String(b.name || "")));
     const flagged = group.items.filter(item => item.flagged).length;
     const events = group.items.reduce((sum, item) => sum + ((item.sets || 0) + (item.clears || 0)), 0);
     return { ...group, flagged, events };
@@ -240,6 +276,7 @@ function eventRow(item, event) {
   return `<li>
     <span class="ev-t">${esc(event.t || "")}</span>
     <span class='badge ${event.type === "flag-set" ? "open" : "clear"}'>${event.type === "flag-set" ? "flag set" : "cleared"}</span>
+    ${staffFor(item, event) ? `<span class="ev-a">${esc(staffFor(item, event))}</span>` : ""}
     ${noteFor(item, event) ? `<div class="ev-n">${esc(noteFor(item, event))}</div>` : ""}
   </li>`;
 }
@@ -273,9 +310,11 @@ function renderTypeDetail(data) {
       : null;
     let body = "";
     if (!events) {
+      const fallbackEvent = { t: item.last_set || "", type: open ? "flag-set" : "flag-clear" };
       body = `<ul class="ev-list">
         <li><span class="ev-t">${esc(item.last_set || "")}</span>
           <span class='badge ${open ? "open" : "clear"}'>${open ? "flag set" : "cleared"}</span>
+          ${staffFor(item, fallbackEvent) ? `<span class="ev-a">${esc(staffFor(item, fallbackEvent))}</span>` : ""}
         </li>
       </ul>`;
     } else {
@@ -285,6 +324,7 @@ function renderTypeDetail(data) {
       const row = o => `<li>
         <span class="ev-t">${esc(o.event.t || "")}</span>
         <span class='badge ${o.event.type === "flag-set" ? "open" : "clear"}'>${o.event.type === "flag-set" ? "flag set" : "cleared"}</span>
+        ${staffFor(item, o.event) ? `<span class="ev-a">${esc(staffFor(item, o.event))}</span>` : ""}
         ${noteFor(item, o.event) ? `<div class="ev-n">${esc(noteFor(item, o.event))}</div>` : ""}
       </li>`;
       body = `<ul class="ev-list">${active.map(row).join("")}</ul>`;
