@@ -3,6 +3,11 @@ const FETCH_TIMEOUT_MS = 15000;
 const REFRESH_MS = 10 * 60 * 1000;
 const STALE_AFTER_MS = 3 * 60 * 60 * 1000;
 
+let groups = [];
+let itemsByOid = {};
+let query = "";
+let selectedType = null;
+
 function parseDate(value) {
   if (!value) return null;
   const date = new Date(value);
@@ -21,10 +26,6 @@ function shortWhen(date) {
   });
 }
 
-function kpi(value, label) {
-  return `<div class="kpi"><div class="v">${esc(value)}</div><div class="l">${esc(label)}</div></div>`;
-}
-
 function showBanner(text) {
   const banner = document.getElementById("banner");
   banner.textContent = text;
@@ -37,68 +38,122 @@ function hideBanner() {
 
 function isValid(data) {
   return data && typeof data === "object" && !data.error &&
-         Array.isArray(data.items) && data.counts && typeof data.counts === "object" &&
+         Array.isArray(data.items) && Array.isArray(data.history) &&
+         data.counts && typeof data.counts === "object" &&
          parseDate(data.generated_at);
 }
 
-function renderItems(items) {
-  const host = document.getElementById("items");
-  if (!items.length) {
-    host.innerHTML = `<div class="empty">No items are currently flagged for review.</div>`;
-    return;
+function buildGroups(data) {
+  itemsByOid = Object.fromEntries(data.items.map(item => [String(item.oid), item]));
+  const map = new Map();
+  for (const item of data.history) {
+    const type = item.type || "Other";
+    if (!map.has(type)) map.set(type, { type, items: [] });
+    map.get(type).items.push(item);
   }
-  let html = `<table>
-    <thead><tr><th>Resource</th><th>Type</th><th>Flagged</th></tr></thead>
-    <tbody>`;
-  for (const item of items) {
-    const flaggedAt = parseDate(item.flagged_at);
-    const out = item.checked_out ? `<span class="out">Checked out</span>` : "";
-    html += `<tr>
-      <td>${esc(item.name)}${out}</td>
-      <td class="type">${esc(item.type)}</td>
-      <td>${flaggedAt ? esc(shortWhen(flaggedAt)) : "&mdash;"}</td>
-    </tr>`;
-  }
-  host.innerHTML = html + `</tbody></table>`;
+  groups = Array.from(map.values(), group => {
+    const flagged = group.items.filter(item => item.flagged).length;
+    const events = group.items.reduce((sum, item) => sum + ((item.sets || 0) + (item.clears || 0)), 0);
+    return { ...group, flagged, events };
+  }).sort((a, b) =>
+    b.flagged - a.flagged ||
+    b.events - a.events ||
+    a.type.localeCompare(b.type));
 }
 
-function renderEvents(events, firstSnapshot) {
-  const host = document.getElementById("events");
-  if (firstSnapshot) {
-    host.innerHTML = `<div class="empty">Baseline snapshot taken; changes will appear here from the next pull on.</div>`;
+function matchesType(group) {
+  if (!query) return true;
+  if (group.type.toLowerCase().includes(query)) return true;
+  return group.items.some(item => String(item.name || "").toLowerCase().includes(query));
+}
+
+function renderTypeList() {
+  const host = document.getElementById("type-list");
+  const clear = document.getElementById("type-clear");
+  clear.style.display = query ? "flex" : "none";
+  const matches = groups.filter(matchesType);
+  host.innerHTML = matches.map(group =>
+    `<div class="type-row${group.type === selectedType ? " sel" : ""}"
+          data-type="${esc(group.type)}">
+      <span>${esc(group.type)}</span>
+      <span class="type-meta">${group.items.length} units, ${group.flagged} flagged</span>
+    </div>`).join("") ||
+    `<div class="note">No matching resource types.</div>`;
+}
+
+function eventRow(event) {
+  return `<li>
+    <span class="ev-t">${esc(event.t || "")}</span>
+    <span class='badge ${event.type === "flag-set" ? "open" : "clear"}'>${event.type === "flag-set" ? "flag set" : "cleared"}</span>
+  </li>`;
+}
+
+function renderTypeDetail(data) {
+  const host = document.getElementById("type-detail");
+  const group = groups.find(g => g.type === selectedType);
+  if (!group) {
+    host.innerHTML = "";
     return;
   }
-  if (!events.length) {
-    host.innerHTML = `<div class="empty">No flag changes since the feed started tracking.</div>`;
-    return;
-  }
-  let html = "";
-  for (const event of events) {
-    const at = parseDate(event.at);
-    const kind = event.type === "flag-set" ? "set" : "clear";
-    const label = event.type === "flag-set" ? "Flagged" : "Cleared";
-    const type = event.resource_type ? ` <span class="type">(${esc(event.resource_type)})</span>` : "";
-    html += `<div class="event">
-      <span class="badge ${kind}">${label}</span>
-      <span>${esc(event.resource)}${type}</span>
-      <span class="when">${at ? esc(shortWhen(at)) : ""}</span>
+  const openItems = group.items.filter(item => item.flagged);
+  let html = "<h3>Currently flagged</h3>";
+  html += openItems.length
+    ? `<table>
+        <thead><tr><th>Resource</th><th>Flagged</th><th>Status</th></tr></thead>
+        <tbody>${openItems.map(item => {
+          const flaggedAt = parseDate(item.flagged_at || itemsByOid[String(item.oid)]?.flagged_at);
+          const checkedOut = itemsByOid[String(item.oid)]?.checked_out
+            ? `<span class="out">Checked out</span>` : "";
+          return `<tr><td>${esc(item.name)}${checkedOut}</td>
+            <td>${flaggedAt ? esc(shortWhen(flaggedAt)) : "&mdash;"}</td>
+            <td><span class="badge open">flagged</span></td></tr>`;
+        }).join("")}</tbody></table>`
+    : `<div class="note">No items currently flagged.</div>`;
+  html += "<h3>Tag / clear log</h3>";
+  html += group.items.map(item => {
+    const open = Boolean(item.flagged);
+    const events = Array.isArray(item.events) && item.events.length
+      ? item.events
+      : null;
+    let body = "";
+    if (!events) {
+      body = `<ul class="ev-list">
+        <li><span class="ev-t">${esc(item.last_set || "")}</span>
+          <span class='badge ${open ? "open" : "clear"}'>${open ? "flag set" : "cleared"}</span>
+        </li>
+      </ul>`;
+    } else {
+      const ordered = events.map((event, idx) => ({ event, inactive: !(idx === 0 && open) }));
+      const active = open ? ordered.slice(0, 1) : [];
+      const inactive = open ? ordered.slice(1) : ordered;
+      const row = o => `<li>
+        <span class="ev-t">${esc(o.event.t || "")}</span>
+        <span class='badge ${o.event.type === "flag-set" ? "open" : "clear"}'>${o.event.type === "flag-set" ? "flag set" : "cleared"}</span>
+      </li>`;
+      body = `<ul class="ev-list">${active.map(row).join("")}</ul>`;
+      if (inactive.length) {
+        body += `<div class="ev-inactive"><ul class="ev-list">${inactive.map(row).join("")}</ul></div>`;
+      }
+    }
+    return `<div class="res-block${open ? "" : " inactive"}">
+      <div class="res-head">${esc(item.name)}
+        <span class='badge ${open ? "open" : "clear"}'>${open ? "flagged" : "clear"}</span>
+      </div>
+      ${body}
     </div>`;
-  }
+  }).join("");
   host.innerHTML = html;
 }
 
 function render(data) {
-  document.getElementById("subtitle").textContent =
-    `Media Lab Equipment Checkout · snapshot ${data.generated}`;
-  document.getElementById("kpis").innerHTML =
-    kpi(data.counts.flagged, "Currently flagged") +
-    kpi(data.counts.checked_out, "Flagged and checked out") +
-    kpi(data.counts.changed_since_last, "Changes in last pull");
-  renderItems(data.items);
-  renderEvents(data.recent, data.first_snapshot);
+  buildGroups(data);
+  if (!selectedType || !groups.some(group => group.type === selectedType)) {
+    selectedType = groups[0]?.type || null;
+  }
+  renderTypeList();
+  renderTypeDetail(data);
   document.getElementById("foot").textContent =
-    "Resource and flag state only. No patron or staff names, no note text. " +
-    "Deltas every 2 hours on weekdays, 8am-5pm Pacific.";
+    `Generated ${data.generated} from WebCheckout wcoLog flag events (read-only pull).`;
 }
 
 async function fetchSnapshot() {
@@ -113,15 +168,34 @@ async function fetchSnapshot() {
     hideBanner();
     render(data);
     const age = Date.now() - parseDate(data.generated_at).getTime();
-    if (age > STALE_AFTER_MS) {
-      showBanner("This snapshot is stale. Pulls run every 2 hours on weekdays, 8am-5pm Pacific.");
-    }
+    if (age > STALE_AFTER_MS) showBanner("This snapshot is stale.");
   } catch (err) {
-    showBanner(`Flags feed unreachable (${err.message}). Pulls run every 2 hours on weekdays, 8am-5pm Pacific.`);
+    showBanner(`Flags feed unreachable (${err.message}).`);
   } finally {
     clearTimeout(timer);
   }
 }
+
+document.getElementById("type-search").addEventListener("input", event => {
+  query = event.target.value.trim().toLowerCase();
+  renderTypeList();
+});
+
+document.getElementById("type-clear").addEventListener("click", () => {
+  query = "";
+  const search = document.getElementById("type-search");
+  search.value = "";
+  search.focus();
+  renderTypeList();
+});
+
+document.getElementById("type-list").addEventListener("click", event => {
+  const row = event.target.closest(".type-row");
+  if (!row) return;
+  selectedType = row.getAttribute("data-type");
+  renderTypeList();
+  renderTypeDetail();
+});
 
 fetchSnapshot();
 setInterval(() => {
