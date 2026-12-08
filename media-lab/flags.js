@@ -349,12 +349,30 @@ function renderTypeDetail(data) {
       : null;
     const setLines = [];
     if (events) {
-      for (let i = 0; i < events.length; i++) {
-        const event = events[i];
+      const chronological = [...events].sort((a, b) =>
+        (parseDate(a.t)?.getTime() || 0) - (parseDate(b.t)?.getTime() || 0));
+      const latestSet = [...chronological].reverse()
+        .find(ev => ev.type === "flag-set");
+      for (let i = 0; i < chronological.length; i++) {
+        const event = chronological[i];
         if (event.type !== "flag-set") continue;
-        const clearEvent = events[i + 1];
-        const cleared = clearEvent?.type === "flag-clear";
-        setLines.push({ event, cleared, clearEvent, active: open && i === 0 });
+        const active = open && event === latestSet;
+        let clearEvent = null;
+        if (!active) {
+          for (let j = i + 1; j < chronological.length; j++) {
+            if (chronological[j].type === "flag-set") break;
+            if (chronological[j].type === "flag-clear") {
+              clearEvent = chronological[j];
+              break;
+            }
+          }
+        }
+        setLines.push({
+          event,
+          cleared: Boolean(clearEvent),
+          clearEvent,
+          active
+        });
       }
     } else {
       const event = { t: item.last_set || "", type: open ? "flag-set" : "flag-clear" };
