@@ -215,6 +215,14 @@ function noteFor(item, event) {
   return match ? redactNote(match[1]) : "";
 }
 
+function firstName(name) {
+  return String(name || "").trim().split(/\s+/)[0] || "";
+}
+
+function offlineFor(item) {
+  return Boolean(item.offline || itemsByOid[String(item.oid)]?.offline);
+}
+
 function showBanner(text) {
   const banner = document.getElementById("banner");
   banner.textContent = text;
@@ -299,42 +307,46 @@ function renderTypeDetail(data) {
             ? `<span class="out">Checked out</span>` : "";
           return `<tr><td>${esc(item.name)}${checkedOut}</td>
             <td>${flaggedAt ? esc(shortWhen(flaggedAt)) : "&mdash;"}</td>
-            <td><span class="badge open">flagged</span></td></tr>`;
+            <td><span class="badge open">flagged</span>${offlineFor(item) ? ` <span class="badge offline">offline</span>` : ""}</td></tr>`;
         }).join("")}</tbody></table>`
     : `<div class="note">No items currently flagged.</div>`;
-  html += "<h3>Tag / clear log</h3>";
+  html += "<h3>Flag history</h3>";
   html += group.items.map(item => {
     const open = Boolean(item.flagged);
     const events = Array.isArray(item.events) && item.events.length
       ? item.events
       : null;
-    let body = "";
-    if (!events) {
-      const fallbackEvent = { t: item.last_set || "", type: open ? "flag-set" : "flag-clear" };
-      body = `<ul class="ev-list">
-        <li><span class="ev-t">${esc(item.last_set || "")}</span>
-          <span class='badge ${open ? "open" : "clear"}'>${open ? "flag set" : "cleared"}</span>
-          ${staffFor(item, fallbackEvent) ? `<span class="ev-a">${esc(staffFor(item, fallbackEvent))}</span>` : ""}
-        </li>
-      </ul>`;
-    } else {
-      const ordered = events.map((event, idx) => ({ event, inactive: !(idx === 0 && open) }));
-      const active = open ? ordered.slice(0, 1) : [];
-      const inactive = open ? ordered.slice(1) : ordered;
-      const row = o => `<li>
-        <span class="ev-t">${esc(o.event.t || "")}</span>
-        <span class='badge ${o.event.type === "flag-set" ? "open" : "clear"}'>${o.event.type === "flag-set" ? "flag set" : "cleared"}</span>
-        ${staffFor(item, o.event) ? `<span class="ev-a">${esc(staffFor(item, o.event))}</span>` : ""}
-        ${noteFor(item, o.event) ? `<div class="ev-n">${esc(noteFor(item, o.event))}</div>` : ""}
-      </li>`;
-      body = `<ul class="ev-list">${active.map(row).join("")}</ul>`;
-      if (inactive.length) {
-        body += `<div class="ev-inactive"><ul class="ev-list">${inactive.map(row).join("")}</ul></div>`;
+    const setLines = [];
+    if (events) {
+      for (let i = 0; i < events.length; i++) {
+        const event = events[i];
+        if (event.type !== "flag-set") continue;
+        const clearEvent = events[i + 1];
+        const cleared = clearEvent?.type === "flag-clear";
+        setLines.push({ event, cleared, clearEvent, active: open && i === 0 });
       }
+    } else {
+      const event = { t: item.last_set || "", type: open ? "flag-set" : "flag-clear" };
+      setLines.push({ event, cleared: false, clearEvent: null, active: open });
+    }
+    const setLine = line => {
+      const staff = firstName(staffFor(item, line.event));
+      const note = noteFor(item, line.event);
+      const cleared = line.cleared
+        ? ` <span class="ev-clear">(Cleared on ${esc(line.clearEvent.t)} by ${esc(firstName(staffFor(item, line.clearEvent)))})</span>`
+        : "";
+      return `<li>${esc(line.event.t || "")}${staff ? ` - ${esc(staff)}` : ""}${note ? `: ${esc(note)}` : ""}${cleared}</li>`;
+    };
+    const active = setLines.filter(line => line.active);
+    const inactive = setLines.filter(line => !line.active);
+    let body = `<ul class="ev-list">${active.map(setLine).join("")}</ul>`;
+    if (inactive.length) {
+      body += `<div class="ev-inactive"><ul class="ev-list">${inactive.map(setLine).join("")}</ul></div>`;
     }
     return `<div class="res-block${open ? "" : " inactive"}">
       <div class="res-head">${esc(item.name)}
         <span class='badge ${open ? "open" : "clear"}'>${open ? "flagged" : "clear"}</span>
+        ${offlineFor(item) ? `<span class="badge offline">offline</span>` : ""}
       </div>
       ${body}
     </div>`;
