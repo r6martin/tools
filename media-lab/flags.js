@@ -179,6 +179,11 @@ function shortWhen(date) {
   });
 }
 
+function displayWhen(value) {
+  const text = String(value || "");
+  return text.includes("T") ? text.slice(0, 16).replace("T", " ") : text;
+}
+
 const STAFF_FIRST_NAMES = new Set([
   "Alize", "Angela", "Aron", "Ethan", "Isabelle", "JacobRyan", "Jalal", "Lev",
   "Miranda", "Nadia", "Nawab", "Nicolette", "Padma", "Richard", "Robin",
@@ -199,7 +204,8 @@ function inferStaffFromNote(note) {
   for (const match of [start, separated]) {
     if (match && STAFF_FIRST_NAMES.has(match[1])) return match[1];
   }
-  const initials = text.match(/(?:^|[-\s])([A-Z]{2})(?=\b|\s|\/|\d|$)/);
+  const initials = text.match(/-\s*([A-Z]{2})(?=\b|\s|\/|\d|$)/) ||
+    text.match(/(?:^|\s)([A-Z]{2})(?=\b|\s|\/|\d|$)/);
   if (initials && STAFF_INITIALS[initials[1]]) return STAFF_INITIALS[initials[1]];
   const known = [...text.matchAll(new RegExp(`\\b(${name.source})\\b`, "g"))]
     .map(match => match[1])
@@ -300,7 +306,7 @@ function renderTypeList() {
 
 function eventRow(item, event) {
   return `<li>
-    <span class="ev-t">${esc(event.t || "")}</span>
+    <span class="ev-t">${esc(displayWhen(event.t))}</span>
     <span class='badge ${event.type === "flag-set" ? "open" : "clear"}'>${event.type === "flag-set" ? "flag set" : "cleared"}</span>
     ${staffFor(item, event) ? `<span class="ev-a">${esc(staffFor(item, event))}</span>` : ""}
     ${noteFor(item, event) ? `<div class="ev-n">${esc(noteFor(item, event))}</div>` : ""}
@@ -323,9 +329,7 @@ function renderTypeDetail(data) {
           const events = Array.isArray(item.events) && item.events.length ? item.events : [];
           const event = events.find(ev => ev.type === "flag-set") ||
             { t: item.last_set || item.flagged_at || "", type: "flag-set" };
-          const flaggedAt = parseDate(event.t);
-          const flaggedLabel = event.t && event.t.includes("T") && flaggedAt
-            ? shortWhen(flaggedAt) : event.t || "&mdash;";
+          const flaggedLabel = displayWhen(event.t) || "&mdash;";
           const checkedOut = itemsByOid[String(item.oid)]?.checked_out
             ? `<span class="out">Checked out</span>` : "";
           const staff = firstName(staffFor(item, event));
@@ -360,9 +364,9 @@ function renderTypeDetail(data) {
       const staff = firstName(staffFor(item, line.event));
       const note = noteFor(item, line.event);
       const cleared = line.cleared
-        ? ` <span class="ev-clear">(Cleared on ${esc(line.clearEvent.t)} by ${esc(firstName(staffFor(item, line.clearEvent)))})</span>`
+        ? ` <span class="ev-clear">(Cleared on ${esc(displayWhen(line.clearEvent.t))} by ${esc(firstName(staffFor(item, line.clearEvent)))})</span>`
         : "";
-      return `<li>${esc(line.event.t || "")}${staff ? ` - ${esc(staff)}` : ""}${note ? `: ${esc(note)}` : ""}${cleared}</li>`;
+      return `<li>${esc(displayWhen(line.event.t))}${staff ? ` - ${esc(staff)}` : ""}${note ? `: ${esc(note)}` : ""}${cleared}</li>`;
     };
     const active = setLines.filter(line => line.active);
     const inactive = setLines.filter(line => !line.active);
