@@ -300,14 +300,21 @@ function renderTypeDetail(data) {
   let html = "<h3>Currently flagged</h3>";
   html += openItems.length
     ? `<table>
-        <thead><tr><th>Resource</th><th>Flagged</th><th>Status</th></tr></thead>
+        <thead><tr><th>Resource</th><th>Flagged</th><th>By</th><th>Note</th></tr></thead>
         <tbody>${openItems.map(item => {
-          const flaggedAt = parseDate(item.flagged_at || itemsByOid[String(item.oid)]?.flagged_at);
+          const events = Array.isArray(item.events) && item.events.length ? item.events : [];
+          const event = events.find(ev => ev.type === "flag-set") ||
+            { t: item.last_set || item.flagged_at || "", type: "flag-set" };
+          const flaggedAt = parseDate(event.t);
           const checkedOut = itemsByOid[String(item.oid)]?.checked_out
             ? `<span class="out">Checked out</span>` : "";
-          return `<tr><td>${esc(item.name)}${checkedOut}</td>
-            <td>${flaggedAt ? esc(shortWhen(flaggedAt)) : "&mdash;"}</td>
-            <td><span class="badge open">flagged</span>${offlineFor(item) ? ` <span class="badge offline">offline</span>` : ""}</td></tr>`;
+          const staff = firstName(staffFor(item, event));
+          const note = noteFor(item, event);
+          return `<tr><td>${esc(item.name)}
+            ${offlineFor(item) ? `<span class="badge offline">offline</span>` : ""}${checkedOut}</td>
+            <td>${event.t ? esc(event.t) : "&mdash;"}</td>
+            <td>${staff ? esc(staff) : "&mdash;"}</td>
+            <td>${note ? esc(note) : "&mdash;"}</td></tr>`;
         }).join("")}</tbody></table>`
     : `<div class="note">No items currently flagged.</div>`;
   html += "<h3>Flag history</h3>";
