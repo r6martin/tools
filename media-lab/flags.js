@@ -179,37 +179,55 @@ function shortWhen(date) {
   });
 }
 
-const NOTE_KEEP_WORDS = new Set([
-  "Adapter", "Also", "B", "Battery", "Bottom", "Card", "Center", "Clean",
-  "Cold", "Compartment", "Condition", "Confirmed", "Cover", "Do", "Error",
-  "Feb", "Filter", "Get", "Handle", "H", "Hotshoe", "It", "Issue", "Issues",
-  "Kit", "Knob", "Kurtz", "Likely", "May", "Media", "Misc", "Missing",
-  "Note", "Pro", "Rain", "Recorder", "Shoe", "Signed", "Stand", "Student",
-  "Take", "This", "Timer", "Top", "We", "When"
+const STAFF_FIRST_NAMES = new Set([
+  "Alize", "Angela", "Aron", "Ethan", "Isabelle", "JacobRyan", "Jalal", "Lev",
+  "Miranda", "Nadia", "Nawab", "Nicolette", "Padma", "Richard", "Robin",
+  "Sahana", "Stacy", "Tomris", "Vanessa", "Varintorn"
 ]);
 
-function redactNote(note) {
+const STAFF_INITIALS = {
+  "JJ": "Jalal",
+  "RM": "Robin",
+  "RN": "Richard"
+};
+
+function inferStaffFromNote(note) {
   const text = String(note || "").replace(/\s+/g, " ").trim();
-  if (text.length <= 24) return text;
-  const head = text.slice(0, 24);
-  const tail = text.slice(24);
-  return head + tail.replace(/\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?\b/g, match => {
-    const words = match.split(/\s+/);
-    return words.every(word => NOTE_KEEP_WORDS.has(word)) ? match : "the student";
-  });
+  const name = /[A-Z][a-z]+/;
+  const start = text.match(new RegExp(`^(${name.source})(?:\\s+[A-Z]\\.?|\\s+${name.source})?`));
+  const separated = text.match(new RegExp(`(?:^|[-,]|\\s[-]\\s)\\s*(${name.source})(?:\\s+[A-Z]\\.?|\\s+${name.source})?`));
+  for (const match of [start, separated]) {
+    if (match && STAFF_FIRST_NAMES.has(match[1])) return match[1];
+  }
+  const initials = text.match(/(?:^|[-\s])([A-Z]{2})(?=\b|\s|\/|\d|$)/);
+  if (initials && STAFF_INITIALS[initials[1]]) return STAFF_INITIALS[initials[1]];
+  const known = [...text.matchAll(new RegExp(`\\b(${name.source})\\b`, "g"))]
+    .map(match => match[1])
+    .find(word => STAFF_FIRST_NAMES.has(word));
+  return known || "";
+}
+
+function redactNote(note) {
+  return String(note || "").replace(/\s+/g, " ").trim();
 }
 
 function staffFor(item, event) {
-  if (event?.staff) return event.staff;
+  const staff = event?.staff || item?.staff ||
+    itemsByOid[String(item?.oid || "")]?.staff;
+  if (staff) return staff;
   const type = event?.type || (item.flagged ? "flag-set" : "flag-clear");
   const when = event?.t || item.last_set || "";
   const match = (STAFF_SEED[String(item.oid || "")] || [])
     .find(([t, kind]) => t === when && kind === type);
-  return match ? match[2] : "";
+  if (match) return match[2];
+  return inferStaffFromNote(event?.note || item?.note ||
+    itemsByOid[String(item?.oid || "")]?.note);
 }
 
 function noteFor(item, event) {
-  if (event && event.note) return redactNote(event.note);
+  const note = event?.note || item?.note ||
+    itemsByOid[String(item?.oid || "")]?.note;
+  if (note) return redactNote(note, staffFor(item, event));
   const oid = String(item.oid || "");
   const match = (NOTE_SEED[oid] || []).find(([t, text]) => t === event?.t && text);
   return match ? redactNote(match[1]) : "";
@@ -306,13 +324,15 @@ function renderTypeDetail(data) {
           const event = events.find(ev => ev.type === "flag-set") ||
             { t: item.last_set || item.flagged_at || "", type: "flag-set" };
           const flaggedAt = parseDate(event.t);
+          const flaggedLabel = event.t && event.t.includes("T") && flaggedAt
+            ? shortWhen(flaggedAt) : event.t || "&mdash;";
           const checkedOut = itemsByOid[String(item.oid)]?.checked_out
             ? `<span class="out">Checked out</span>` : "";
           const staff = firstName(staffFor(item, event));
           const note = noteFor(item, event);
           return `<tr><td>${esc(item.name)}
             ${offlineFor(item) ? `<span class="badge offline">offline</span>` : ""}${checkedOut}</td>
-            <td>${event.t ? esc(event.t) : "&mdash;"}</td>
+            <td>${esc(flaggedLabel)}</td>
             <td>${staff ? esc(staff) : "&mdash;"}</td>
             <td>${note ? esc(note) : "&mdash;"}</td></tr>`;
         }).join("")}</tbody></table>`
