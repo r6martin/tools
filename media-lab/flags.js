@@ -7,6 +7,7 @@ let groups = [];
 let itemsByOid = {};
 let query = "";
 let selectedType = null;
+let includeOffline = true;
 
 const NOTE_SEED = {
   "104956144":[["2026-08-25 13:57","Need to run the firmware update on this camera"],["2026-09-23 13:28","Padma Broken: The screen is damaged."],["2026-09-23 13:43","Alize Misc; it needs a firmware update"]],
@@ -285,16 +286,29 @@ function buildGroups(data) {
 }
 
 function matchesType(group) {
+  if (!group.items.length) return false;
   if (!query) return true;
   if (group.type.toLowerCase().includes(query)) return true;
   return group.items.some(item => String(item.name || "").toLowerCase().includes(query));
+}
+
+function displayGroup(group) {
+  const items = includeOffline
+    ? group.items
+    : group.items.filter(item => !offlineFor(item));
+  return {
+    ...group,
+    items,
+    flagged: items.filter(item => item.flagged).length,
+    events: items.reduce((sum, item) => sum + ((item.sets || 0) + (item.clears || 0)), 0)
+  };
 }
 
 function renderTypeList() {
   const host = document.getElementById("type-list");
   const clear = document.getElementById("type-clear");
   clear.style.display = query ? "flex" : "none";
-  const matches = groups.filter(matchesType);
+  const matches = groups.map(displayGroup).filter(matchesType);
   host.innerHTML = matches.map(group =>
     `<div class="type-row${group.type === selectedType ? " sel" : ""}"
           data-type="${esc(group.type)}">
@@ -315,7 +329,7 @@ function eventRow(item, event) {
 
 function renderTypeDetail(data) {
   const host = document.getElementById("type-detail");
-  const group = groups.find(g => g.type === selectedType);
+  const group = groups.map(displayGroup).find(g => g.type === selectedType);
   if (!group) {
     host.innerHTML = "";
     return;
@@ -405,8 +419,9 @@ function renderTypeDetail(data) {
 
 function render(data) {
   buildGroups(data);
-  if (!selectedType || !groups.some(group => group.type === selectedType)) {
-    selectedType = groups[0]?.type || null;
+  const selected = groups.find(group => group.type === selectedType);
+  if (!selected || !matchesType(displayGroup(selected))) {
+    selectedType = groups.map(displayGroup).filter(matchesType)[0]?.type || null;
   }
   renderTypeList();
   renderTypeDetail(data);
@@ -445,6 +460,16 @@ document.getElementById("type-clear").addEventListener("click", () => {
   search.value = "";
   search.focus();
   renderTypeList();
+});
+
+document.getElementById("include-offline").addEventListener("change", event => {
+  includeOffline = event.target.checked;
+  const selected = groups.find(group => group.type === selectedType);
+  if (!selected || !matchesType(displayGroup(selected))) {
+    selectedType = groups.map(displayGroup).filter(matchesType)[0]?.type || null;
+  }
+  renderTypeList();
+  renderTypeDetail();
 });
 
 document.getElementById("type-list").addEventListener("click", event => {

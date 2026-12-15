@@ -33,6 +33,11 @@
   .clear-btn:hover { color: var(--ink); }
   .type-list { max-height: 340px; overflow-y: auto; border: 1px solid var(--line);
                border-radius: 6px; margin-top: 10px; }
+  .filter-toggle { display: inline-flex; align-items: center; gap: 7px;
+                   margin-top: 10px; font-size: 13px; color: var(--ink);
+                   cursor: pointer; }
+  .filter-toggle input { width: 14px; height: 14px; margin: 0;
+                         accent-color: var(--accent); cursor: pointer; }
   .type-row { display: flex; justify-content: space-between; gap: 10px;
               padding: 8px 10px; border-bottom: 1px solid var(--line);
               cursor: pointer; font-size: 13px; }
@@ -96,6 +101,10 @@
         <line x1="6" y1="6" x2="18" y2="18"></line></svg>
     </button>
   </div>
+  <label class="filter-toggle">
+    <input id="include-offline" type="checkbox" checked>
+    <span>Include offline</span>
+  </label>
   <div id="type-list" class="type-list"></div>
   <div id="type-detail" class="type-detail"></div>
 </div>
